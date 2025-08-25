@@ -1,0 +1,15 @@
+import pandas as pd
+
+# Define the data
+data = {
+    "Skill": ["Python", "Design", "Marketing", "Biology"],
+    "Interest": ["Data", "Psychology", "Communication", "Research"],
+    "Suggested Career": ["Data Analyst", "UX Researcher", "Brand Manager", "Biotech Scientist"]
+}
+
+# Create a DataFrame
+df = pd.DataFrame(data)
+
+# Save to CSV
+df.to_csv("data/careers.csv", index=False)
+print("careers.csv created successfully!")

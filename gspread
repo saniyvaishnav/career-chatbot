@@ -1,0 +1,42 @@
+import streamlit as st
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+import pandas as pd
+from datetime import datetime
+
+# Google Sheets Setup
+scope = ["https://spreadsheets.google.com/feeds",
+         "https://www.googleapis.com/auth/drive"]
+
+creds = ServiceAccountCredentials.from_json_keyfile_name("data/credentials.json", scope)
+client = gspread.authorize(creds)
+
+# Open the sheet
+sheet = client.open("career_chatbot_db").sheet1
+
+# Load career database (CSV)
+career_db = pd.read_csv("data/careers.csv")
+
+st.title("Career Path Chatbot")
+st.write("Hi! I’m here to help you explore career options 🚀")
+
+user_input = st.text_input("Tell me about your interests and strengths:")
+
+if user_input:
+    # Match user input with careers
+    match = career_db[career_db.apply(lambda row: 
+        (row['Skill'].lower() in user_input.lower()) or 
+        (row['Interest'].lower() in user_input.lower()), axis=1)]
+
+    if not match.empty:
+        suggestion = match.iloc[0]['Suggested Career']
+        st.success(f"✅ Suggested Career: **{suggestion}**")
+    else:
+        suggestion = "No match found yet. We'll expand soon!"
+        st.warning(suggestion)
+
+    # Save response to Google Sheets
+    sheet.append_row([str(datetime.now()), user_input,
+                      match.iloc[0]['Skill'] if not match.empty else "",
+                      match.iloc[0]['Interest'] if not match.empty else "",
+                      suggestion])

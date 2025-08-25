@@ -1,0 +1,33 @@
+import streamlit as st
+st.set_page_config(page_title="Career Path Chatbot", layout="centered")
+
+st.title("🎓 Career Path Chatbot")
+st.sidebar.title("📘 About This Chatbot")
+st.sidebar.write("Get career suggestions based on your interests and strengths.")
+st.markdown("### 👋 Welcome!")
+st.markdown("Tell me a bit about yourself, and I’ll suggest some career paths.")
+career_map = {
+    "design": ["Graphic Designer", "UI/UX Designer"],
+    "data": ["Data Analyst", "Data Scientist"],
+    "code": ["Software Developer", "Web Developer"],
+    "biology": ["Biotechnologist", "Pharmacologist"],
+    "marketing": ["Digital Marketer", "Brand Strategist"],
+    "writing": ["Content Writer", "Technical Writer"]
+}
+user_input = st.text_input("Tell me about your interests and strengths:")
+
+if user_input:
+    st.markdown(f"🧠 **You said:** {user_input}")
+    st.markdown("🤖 *Thanks! I’ll analyze that and suggest some careers soon.*")
+
+suggestions = []
+for keyword, careers in career_map.items():
+    if keyword in user_input.lower():
+        suggestions.extend(careers)
+
+if suggestions:
+    st.markdown("### 🎯 Suggested Careers:")
+    for career in suggestions:
+        st.write(f"- {career}")
+else:
+    st.markdown("😅 I couldn’t find a match. Try mentioning interests like 'design', 'data', or 'biology'.")

@@ -1,0 +1,214 @@
+import streamlit as st
+import pandas as pd
+
+df = pd.read_csv("data/career_db.csv")
+def match_career(skills, interests):
+    matches = df[
+        (df['Skill'].isin(skills)) & 
+        (df['Interest'].isin(interests))
+    ]
+    
+    results = []
+    for _, row in matches.iterrows():
+        explanation = f"You matched with {row['Suggested Career']} because you selected {row['Skill']} + {row['Interest']}."
+        results.append(explanation)
+
+    return results
+st.title("Career Path Chatbot - Rule Based 🎯")
+
+skills = st.multiselect("Select your skills:", df['Skill'].unique())
+interests = st.multiselect("Select your interests:", df['Interest'].unique())
+
+if st.button("Find Careers"):
+    results = match_career(skills, interests)
+    if results:
+        for r in results:
+            st.success(r)
+    else:
+        st.warning("No exact match found. Try different combinations!")
+# Example 1
+print(match_career(["Python"], ["Data"]))
+
+# Example 2
+print(match_career(["Design"], ["Psychology"]))
+
+# Example 3
+print(match_career(["Math"], ["Finance"]))
+
+# Example 4
+print(match_career(["Writing"], ["Creativity"]))
+
+# Example 5 (No match)
+print(match_career(["Biology"], ["Environment"]))
+import os
+print(os.getcwd())   # shows current working directory
+print(os.listdir())  # shows files in current folder
+df = pd.read_csv("data/career_db.csv")
+print(df.head())
+import streamlit as st
+import openai
+
+# Load API key from secrets.toml
+openai.api_key = st.secrets["OPENAI_API_KEY"]
+
+st.write("✅ API key loaded successfully!")
+def get_ai_suggestions(skills, interests):
+    prompt = f"Suggest 3 careers for someone interested in {interests} and skilled in {skills}. Explain briefly why each career fits."
+
+    response = openai.ChatCompletion.create(
+        model="gpt-3.5-turbo",   # or gpt-4 if available
+        messages=[{"role": "user", "content": prompt}]
+    )
+
+    return response["choices"][0]["message"]["content"]
+try:
+    ai_response = get_ai_suggestions(skills, interests)
+    st.markdown("### 🤖 AI Suggestions")
+    st.write(ai_response)
+except Exception as e:
+    st.warning("⚠️ AI not available, falling back to rule-based matching.")
+    ai_response = match_career(skills, interests)
+    for r in ai_response:
+        st.success(r)
+# --- Career Path Chatbot · Week 4 polish ---
+from pathlib import Path
+from datetime import datetime
+import pandas as pd
+import streamlit as st
+
+# Optional AI (works if you set OPENAI_API_KEY in .streamlit/secrets.toml)
+try:
+    import openai
+    OPENAI_KEY = st.secrets.get("OPENAI_API_KEY", None)
+    if OPENAI_KEY:
+        openai.api_key = OPENAI_KEY
+except Exception:
+    OPENAI_KEY = None
+
+# ---------- Data ----------
+DATA_PATH = Path(__file__).parent / "data" / "career_db.csv"
+df = pd.read_csv(DATA_PATH)
+
+# ---------- Rule-based matcher ----------
+def match_career(skills, interests, track=None):
+    matches = df[(df["Skill"].isin(skills)) & (df["Interest"].isin(interests))].copy()
+
+    # Optional “track” nudge
+    if track in {"Tech", "Design"}:
+        tech_skills = {"Python", "Math", "SQL", "Data", "Engineering"}
+        design_skills = {"Design", "Creativity", "Writing", "Psychology", "UX", "UI"}
+        if track == "Tech":
+            matches = matches[matches["Skill"].isin(tech_skills.union(set(skills)))]
+        else:
+            matches = matches[matches["Skill"].isin(design_skills.union(set(skills)))]
+
+    explanations = [
+        f"You matched with **{row['Suggested Career']}** because you selected **{row['Skill']} + {row['Interest']}**."
+        for _, row in matches.iterrows()
+    ]
+    return explanations
+
+# ---------- AI helper (optional) ----------
+def get_ai_suggestions(skills, interests, track):
+    if not OPENAI_KEY:
+        raise RuntimeError("No OpenAI key configured.")
+    prompt = (
+        "You are a helpful career assistant. "
+        f"Suggest 3 careers for someone skilled in {skills} and interested in {interests}. "
+        f"If they prefer {track or 'any'} roles, reflect that. "
+        "Return short bullet points with a one-line reason for each."
+    )
+    resp = openai.ChatCompletion.create(
+        model="gpt-3.5-turbo",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.4,
+    )
+    return resp["choices"][0]["message"]["content"]
+
+# ---------- Chat history helpers ----------
+def init_state():
+    if "chat" not in st.session_state:
+        st.session_state.chat = []
+
+def add_to_chat(role, content):
+    st.session_state.chat.append(
+        {"time": datetime.now().strftime("%Y-%m-%d %H:%M"), "role": role, "content": content}
+    )
+
+def chat_as_text():
+    lines = []
+    for m in st.session_state.chat:
+        lines.append(f"[{m['time']}] {m['role'].upper()}: {m['content']}")
+    return "\n".join(lines)
+
+# ---------- UI ----------
+st.set_page_config(page_title="Career Path Chatbot", page_icon="🎯")
+init_state()
+
+st.title("Career Path Chatbot 🎯")
+st.caption("Week 4: UX polish, validation, follow-ups, export, and deploy.")
+
+with st.form("career_form", clear_on_submit=False):
+    col1, col2 = st.columns(2)
+    with col1:
+        skills = st.multiselect("Select your skills", sorted(df["Skill"].unique()))
+    with col2:
+        interests = st.multiselect("Select your interests", sorted(df["Interest"].unique()))
+
+    track = st.radio(
+        "Would you like to explore tech or design careers?",
+        options=["No preference", "Tech", "Design"],
+        index=0,
+        horizontal=True,
+    )
+
+    extra_notes = st.text_area("Anything else you'd like us to consider? (optional)", placeholder="e.g., remote work, startup culture, mentoring…")
+
+    submitted = st.form_submit_button("Find Careers 🚀")
+
+# Validation + results
+if submitted:
+    # Input validation
+    errors = []
+    if not skills:
+        errors.append("Please select at least **one skill**.")
+    if not interests:
+        errors.append("Please select at least **one interest**.")
+
+    if errors:
+        for e in errors:
+            st.error(e)
+    else:
+        user_summary = f"Skills: {skills} | Interests: {interests} | Track: {track}"
+        if extra_notes:
+            user_summary += f" | Notes: {extra_notes}"
+        add_to_chat("user", user_summary)
+
+        # AI first, then fallback to rules
+        try:
+            ai_text = get_ai_suggestions(skills, interests, None if track == "No preference" else track)
+            st.subheader("🤖 AI Suggestions")
+            st.markdown(ai_text)
+            add_to_chat("assistant", ai_text)
+        except Exception:
+            st.info("AI unavailable — showing rule-based matches.")
+            rb = match_career(skills, interests, None if track == "No preference" else track)
+            if rb:
+                for line in rb:
+                    st.success(line)
+                add_to_chat("assistant", "\n".join(rb))
+            else:
+                st.warning("No exact matches yet. Try adjusting your selections.")
+
+# Chat history + actions
+with st.expander("📝 Chat history"):
+    for m in st.session_state.chat:
+        st.markdown(f"**{m['role'].title()}** ({m['time']}): {m['content']}")
+
+colA, colB = st.columns(2)
+with colA:
+    st.download_button("Download Chat", data=chat_as_text(), file_name="career_chat.txt")
+with colB:
+    if st.button("Reset chat"):
+        st.session_state.chat = []
+        st.rerun()
